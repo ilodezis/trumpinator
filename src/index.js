@@ -89,6 +89,9 @@ async function trumpify(request, env, stat) {
       temperature: ru ? 0.8 : 0.9,
       // Thinking would spend the token budget and return an empty post.
       chat_template_kwargs: { enable_thinking: false },
+    }, {
+      // Sends each language to the instance that already holds its system prompt: cached input tokens cost half.
+      extraHeaders: { "x-session-affinity": `trumpinator-${stat.lang}` },
     });
   } catch (err) {
     const message = String(err?.message);

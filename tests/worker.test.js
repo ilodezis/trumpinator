@@ -12,7 +12,7 @@ function makeEnv({ ai = async () => ({ response: "  TREMENDOUS text!  " }), allo
     calls,
     store,
     MODEL: "@cf/test/model",
-    AI: { run: async (model, input) => (calls.ai.push({ model, input }), ai(model, input)) },
+    AI: { run: async (model, input, options) => (calls.ai.push({ model, input, options }), ai(model, input)) },
     LIMITER: { limit: async (opts) => (calls.limiter.push(opts), { success: allowed }) },
     ASSETS: { fetch: async () => (calls.assets++, new Response("page")) },
     KV: {
@@ -69,6 +69,13 @@ test("each prompt carries only its own language section and example", () => {
   assert.doesNotMatch(ru, /quarterly reports are due/);
   // Everything shared is identical: ru is en plus the Russian parts.
   assert.equal(ru.split("RUSSIAN:")[0], en.split("RULES:")[0]);
+});
+
+test("requests in one language share a session affinity key, so the system prompt stays cached", async () => {
+  const env = makeEnv();
+  for (const text of ["hi", "bye", "привет"]) await worker.fetch(post({ text }), env);
+  const keys = env.calls.ai.map((c) => c.options.extraHeaders["x-session-affinity"]);
+  assert.deepEqual(keys, ["trumpinator-en", "trumpinator-en", "trumpinator-ru"]);
 });
 
 test("only some requests ask the model to blame the Democrats", async (t) => {
